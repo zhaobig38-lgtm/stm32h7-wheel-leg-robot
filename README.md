@@ -2,7 +2,7 @@
 
 第九届（2026）全国大学生嵌入式芯片与系统设计竞赛（芯片应用赛道）作品源码：基于 `STM32H723VGT6` 与 `ESP32-C3` 的轮腿复合可跳跃机器人控制系统。
 
-实机平衡、转向与腿长调节测试视频：<https://zhaobig38-lgtm.github.io/embodied-demos/#wheel-leg>
+实机平衡、转向与腿长调节测试页面：<https://zhaobig38-lgtm.github.io/stm32h7-wheel-leg-robot/>
 
 ![STM32H723VGT6 主控板](docs/stm32h723_board.jpg)
 

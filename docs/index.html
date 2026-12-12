@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>STM32H723 轮腿机器人嵌入式控制实机记录 - 权大兆</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif;
+      background: #f6f8fa;
+      color: #1f2328;
+      line-height: 1.65;
+      padding: 28px 16px 56px;
+    }
+    .wrap {
+      max-width: 880px;
+      margin: 0 auto;
+    }
+    header, .card {
+      background: #ffffff;
+      border: 1px solid #d0d7de;
+      border-radius: 6px;
+      padding: 22px 26px;
+      margin-bottom: 20px;
+    }
+    h1 {
+      font-size: 1.4rem;
+      font-weight: 600;
+      margin-bottom: 6px;
+    }
+    h2 {
+      font-size: 1.1rem;
+      font-weight: 600;
+      padding-bottom: 9px;
+      margin-bottom: 14px;
+      border-bottom: 1px solid #eaeef2;
+    }
+    .meta {
+      font-size: 0.91rem;
+      color: #57606a;
+      margin-bottom: 10px;
+    }
+    .nav {
+      font-size: 0.9rem;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 16px;
+    }
+    a {
+      color: #0969da;
+      text-decoration: none;
+    }
+    a:hover {
+      text-decoration: underline;
+    }
+    video {
+      display: block;
+      width: 100%;
+      max-height: 490px;
+      background: #000000;
+      border-radius: 4px;
+      border: 1px solid #d0d7de;
+      margin-bottom: 14px;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: 260px 1fr;
+      gap: 18px;
+      align-items: start;
+      margin-bottom: 12px;
+    }
+    @media (max-width: 680px) {
+      .grid { grid-template-columns: 1fr; }
+    }
+    .board-img {
+      width: 100%;
+      border-radius: 4px;
+      border: 1px solid #d0d7de;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.87rem;
+    }
+    th, td {
+      text-align: left;
+      padding: 6px 10px;
+      border: 1px solid #d8dee4;
+    }
+    th {
+      width: 112px;
+      background: #f6f8fa;
+      font-weight: 600;
+    }
+    ul {
+      padding-left: 18px;
+      font-size: 0.91rem;
+      margin-top: 10px;
+    }
+    li {
+      margin-bottom: 6px;
+    }
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.85em;
+      background: #eff1f3;
+      padding: 1px 5px;
+      border-radius: 3px;
+    }
+    .dl {
+      margin-top: 10px;
+      font-size: 0.84rem;
+      color: #57606a;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <h1>STM32H723 轮腿式救援机器人 — 嵌入式底层控制实机测试</h1>
+      <p class="meta">第九届（2026）全国大学生嵌入式芯片与系统设计竞赛（芯片应用赛道）南部赛区三等奖｜传统动力学建模与实时力矩控制（嵌入式 C / FreeRTOS 1kHz）</p>
+      <div class="nav">
+        <a href="https://github.com/zhaobig38-lgtm/stm32h7-wheel-leg-robot">Keil + ESP32 完整固件仓库</a>
+        <a href="https://github.com/zhaobig38-lgtm">GitHub 主页</a>
+        <a href="https://zhaobig38-lgtm.github.io/embodied-demos/">具身智能策略推理页（π0.5 / ACT）</a>
+      </div>
+    </header>
+
+    <section class="card">
+      <h2>1. 实机自平衡、差速转向与五连杆收放腿测试</h2>
+      <video controls playsinline preload="metadata" poster="wheel_leg_poster.jpg">
+        <source src="stm32h7_wheel_leg.mp4" type="video/mp4" />
+      </video>
+      <p class="dl">视频直链：<a href="stm32h7_wheel_leg.mp4">stm32h7_wheel_leg.mp4</a></p>
+    </section>
+
+    <section class="card">
+      <h2>2. 硬件资源分配与核心源码定位</h2>
+      <div class="grid">
+        <img class="board-img" src="stm32h723_board.jpg" alt="STM32H723VGT6 主控板实物" />
+        <table>
+          <tr><th>主控与时钟</th><td><code>STM32H723VGT6</code>（Cortex-M7，480MHz，双精度 FPU，FreeRTOS 1kHz 控制周期）</td></tr>
+          <tr><th>惯导感知</th><td><code>SPI2</code> 读取板载 <code>BMI088</code> 六轴数据，<code>Mahony</code> / <code>QuaternionEKF</code> 实时姿态解算</td></tr>
+          <tr><th>双路 CAN-FD</th><td><code>FDCAN1</code>（左关节 <code>0x03</code> + 左轮 <code>0x04</code>）、<code>FDCAN2</code>（右关节 <code>0x01</code> + 右轮 <code>0x02</code>），达妙直驱电机 MIT 纯力矩模式</td></tr>
+          <tr><th>BLE 遥控链路</th><td>蓝牙手柄 → <code>ESP32-C3</code>（NimBLE）→ <code>UART10</code>（115200-8N1，DMA 空闲接收 + 帧头/帧尾/校验和循环移位对齐）</td></tr>
+          <tr><th>调试接口</th><td><code>USART1</code> / USB CDC 接入 <code>VOFA+</code> 实时观测波形整定 LQR 与 PD 参数</td></tr>
+        </table>
+      </div>
+      <ul>
+        <li>底盘 LQR 平衡、变腿长与四阶段跳跃状态机：<a href="https://github.com/zhaobig38-lgtm/stm32h7-wheel-leg-robot/blob/main/User/APP/chassisR_task.c"><code>User/APP/chassisR_task.c</code></a></li>
+        <li>五连杆正运动学、雅可比矩阵 VMC 虚拟力矩映射与地面支持力离地估算：<a href="https://github.com/zhaobig38-lgtm/stm32h7-wheel-leg-robot/blob/main/User/Algorithm/VMC/VMC_calc.c"><code>User/Algorithm/VMC/VMC_calc.c</code></a></li>
+        <li>1kHz BMI088 采样与姿态解算任务：<a href="https://github.com/zhaobig38-lgtm/stm32h7-wheel-leg-robot/blob/main/User/APP/INS_task.c"><code>User/APP/INS_task.c</code></a></li>
+        <li>UART10-DMA 定长 8 字节指令帧三重校验与循环对齐：<a href="https://github.com/zhaobig38-lgtm/stm32h7-wheel-leg-robot/blob/main/User/Bsp/bsp_usart10.c"><code>User/Bsp/bsp_usart10.c</code></a></li>
+        <li>ESP32-C3 蓝牙手柄接收端固件：<a href="https://github.com/zhaobig38-lgtm/stm32h7-wheel-leg-robot/blob/main/ESP32C3_Gamepad_Receiver/ESP32C3_Gamepad_Receiver.ino"><code>ESP32C3_Gamepad_Receiver/ESP32C3_Gamepad_Receiver.ino</code></a></li>
+      </ul>
+    </section>
+  </div>
+</body>
+</html>
